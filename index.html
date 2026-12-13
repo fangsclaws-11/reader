@@ -124,37 +124,46 @@
 
   @media (max-width: 1200px){ :root{--side-width:190px} }
   @media (max-width: 900px){ .layout{display:block;height:auto}.side{border-right:none;border-bottom:1px solid var(--border);max-height:260px}.resizer{display:none}.main{min-height:70vh} }
+
+  /* === Redesign: компактная шапка, панель настроек, мобильные шторки === */
+  .topbar{padding:6px 10px;gap:8px;flex-wrap:nowrap}
+  .iconbtn{width:42px;height:42px;min-height:0;padding:0;border:1px solid #ccc;border-radius:12px;background:#fff;cursor:pointer;font-size:18px;line-height:1;flex:0 0 auto}
+  .iconbtn:active{background:var(--accent);border-color:var(--accent-border)}
+  .topbar .book-title{flex:1 1 auto;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+  .navbtns{display:flex;gap:8px;flex:0 0 auto}
+  .layout{height:calc(100vh - 56px)}
+
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:900;opacity:0;pointer-events:none;transition:opacity .22s}
+  .scrim.show{opacity:1;pointer-events:auto}
+  .settings{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);background:#fff;z-index:1000;box-shadow:-12px 0 40px rgba(0,0,0,.18);transform:translateX(103%);transition:transform .24s ease;display:flex;flex-direction:column}
+  .settings.open{transform:none}
+  .settings-head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);font-weight:700;font-size:17px}
+  .settings-body{overflow:auto;padding:14px 16px 22px}
+  .set-group{margin-bottom:20px}
+  .set-label{font-size:12px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+  .donebtn{width:100%;padding:12px;border:1px solid var(--accent-border);border-radius:12px;background:var(--accent);font-weight:700;cursor:pointer}
+  .donebtn:active{background:#d7e3ff}
+  .file-hint{font-size:13px;color:var(--muted);margin-top:6px}
+  .settings input[type="file"]{max-width:100%}
+
+  @media (max-width:900px){
+    .layout{display:block;height:auto}
+    .side{position:fixed;top:0;bottom:0;left:0;width:min(320px,86vw);max-height:none;z-index:1000;transform:translateX(-103%);transition:transform .24s ease;border-right:1px solid var(--border);border-bottom:none;box-shadow:12px 0 40px rgba(0,0,0,.18)}
+    body.side-open .side{transform:none}
+    .resizer{display:none}
+    .main{min-height:calc(100vh - 56px)}
+    .topbar .book-title{font-size:14px}
+  }
 </style>
 </head>
 <body>
-<div class="topbar">
-  <button type="button" class="side-toggle" id="sideToggle" aria-controls="sidePanel" aria-expanded="true" title="Скрыть дерево текстов">← Дерево</button>
-  <button type="button" class="side-toggle" id="settingsToggle" aria-expanded="true" title="Скрыть настройки">↑ Настройки</button>
+<div class="topbar" id="topbar">
+  <button type="button" class="iconbtn" id="treeBtn" title="Дерево текстов">☰</button>
   <div class="book-title" id="bookTitle">Sanskrit Reader</div>
-  <input type="file" id="fileInput" accept=".txt,.json" />
-
-  <div class="modebar">
-    <button class="modebtn active" data-view="text">Текст</button>
-    <button class="modebtn" data-view="sentence">Предложение</button>
-  </div>
-
-  <div class="modebar">
-    <button class="sandhibtn active" data-sandhi="noSandhi">Без сандхи</button>
-    <button class="sandhibtn" data-sandhi="sandhi">С сандхи</button>
-  </div>
-
-  <div class="control-group">
-    <label>Деванагари <input type="range" id="devSize" min="24" max="72" value="40"></label>
-    <label>Текст <input type="range" id="bodySize" min="16" max="36" value="22"></label>
-    <label>Разбор <input type="range" id="lexSize" min="14" max="34" value="20"></label>
-  </div>
-
-  <div class="control-group">
-    <label><input type="checkbox" id="toggleDevanagari" checked> Devanagari</label>
-    <label><input type="checkbox" id="toggleTranslit" checked> IAST</label>
-    <label><input type="checkbox" id="toggleDesandhi" checked> ws IAST</label>
-    <label><input type="checkbox" id="toggleTranslation" checked> Перевод</label>
-    <label><input type="checkbox" id="toggleVocab" checked> Разбор</label>
+  <div class="navbtns">
+    <button type="button" class="iconbtn" id="prevBtn" title="Предыдущее предложение">←</button>
+    <button type="button" class="iconbtn" id="nextBtn" title="Следующее предложение">→</button>
+    <button type="button" class="iconbtn" id="settingsBtn" title="Настройки">⚙</button>
   </div>
 </div>
 
@@ -163,6 +172,51 @@
   <div class="resizer" id="sideResizer" title="Изменить ширину панели"></div>
   <div class="main" id="mainView"></div>
 </div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="settings" id="settingsPanel" aria-hidden="true">
+  <div class="settings-head">
+    <span>Настройки</span>
+    <button type="button" class="iconbtn" id="settingsClose" title="Закрыть">✕</button>
+  </div>
+  <div class="settings-body">
+    <div class="set-group">
+      <div class="set-label">Режим</div>
+      <div class="modebar">
+        <button class="modebtn active" data-view="text">Текст</button>
+        <button class="modebtn" data-view="sentence">Предложение</button>
+      </div>
+      <div class="modebar">
+        <button class="sandhibtn active" data-sandhi="noSandhi">Без сандхи</button>
+        <button class="sandhibtn" data-sandhi="sandhi">С сандхи</button>
+      </div>
+    </div>
+    <div class="set-group">
+      <div class="set-label">Показывать строки</div>
+      <div class="control-group">
+        <label><input type="checkbox" id="toggleDevanagari" checked> Devanagari</label>
+        <label><input type="checkbox" id="toggleTranslit" checked> IAST</label>
+        <label><input type="checkbox" id="toggleDesandhi" checked> ws IAST</label>
+        <label><input type="checkbox" id="toggleTranslation" checked> Перевод</label>
+        <label><input type="checkbox" id="toggleVocab" checked> Разбор</label>
+      </div>
+    </div>
+    <div class="set-group">
+      <div class="set-label">Размер шрифта</div>
+      <div class="control-group">
+        <label>Деванагари <input type="range" id="devSize" min="24" max="72" value="40"></label>
+        <label>Текст <input type="range" id="bodySize" min="16" max="36" value="22"></label>
+        <label>Разбор <input type="range" id="lexSize" min="14" max="34" value="20"></label>
+      </div>
+    </div>
+    <div class="set-group">
+      <div class="set-label">Данные</div>
+      <input type="file" id="fileInput" accept=".txt,.json">
+      <div class="file-hint">Заменить встроенную книгу — выбери JSON с текстами</div>
+    </div>
+    <button type="button" class="donebtn" id="settingsDone">Готово</button>
+  </div>
+</aside>
 
 <script>
 let data = null;
@@ -192,6 +246,41 @@ const toggleDesandhi = document.getElementById('toggleDesandhi');
 const toggleTranslation = document.getElementById('toggleTranslation');
 const toggleVocab = document.getElementById('toggleVocab');
 const sideResizer = document.getElementById('sideResizer');
+
+// Сохранение настроек в localStorage
+const SETTINGS_KEY = 'sanskritReaderSettings.v1';
+const SAVED = (()=>{ try{ return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; }catch(err){ return {}; } })();
+function saveSettings(){
+  try{
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      viewMode: viewMode,
+      sandhiMode: sandhiMode,
+      devSize: devSize.value,
+      bodySize: bodySize.value,
+      lexSize: lexSize.value,
+      show: {
+        devanagari: toggleDevanagari.checked,
+        translit: toggleTranslit.checked,
+        desandhi: toggleDesandhi.checked,
+        translation: toggleTranslation.checked,
+        vocab: toggleVocab.checked
+      }
+    }));
+  }catch(err){}
+}
+function applySavedSettings(){
+  if(SAVED.viewMode === 'text' || SAVED.viewMode === 'sentence') viewMode = SAVED.viewMode;
+  if(SAVED.sandhiMode === 'sandhi' || SAVED.sandhiMode === 'noSandhi') sandhiMode = SAVED.sandhiMode;
+  if(SAVED.devSize != null) devSize.value = clamp(Number(SAVED.devSize), 24, 72);
+  if(SAVED.bodySize != null) bodySize.value = clamp(Number(SAVED.bodySize), 16, 36);
+  if(SAVED.lexSize != null) lexSize.value = clamp(Number(SAVED.lexSize), 14, 34);
+  const show = SAVED.show || {};
+  if(typeof show.devanagari === 'boolean') toggleDevanagari.checked = show.devanagari;
+  if(typeof show.translit === 'boolean') toggleTranslit.checked = show.translit;
+  if(typeof show.desandhi === 'boolean') toggleDesandhi.checked = show.desandhi;
+  if(typeof show.translation === 'boolean') toggleTranslation.checked = show.translation;
+  if(typeof show.vocab === 'boolean') toggleVocab.checked = show.vocab;
+}
 
 
 function clamp(n, min, max){ return Math.max(min, Math.min(max, n)); }
@@ -231,28 +320,50 @@ function initSideResizer(){
 }
 initSideResizer();
 
-// Collapse only the navigation panel, without rebuilding the reader.
+// Панели: дерево текстов (шторка слева) и настройки (шторка справа)
 {
-  const sideToggle = document.getElementById('sideToggle');
   const layout = document.getElementById('sidePanel').parentElement;
-  sideToggle.addEventListener('click', ()=>{
-    const collapsed = layout.classList.toggle('side-collapsed');
-    sideToggle.textContent = collapsed ? '→ Дерево' : '← Дерево';
-    sideToggle.title = collapsed ? 'Показать дерево текстов' : 'Скрыть дерево текстов';
-    sideToggle.setAttribute('aria-expanded', String(!collapsed));
-  });
-}
+  const scrim = document.getElementById('scrim');
+  const settingsPanel = document.getElementById('settingsPanel');
+  const isMobile = ()=> window.matchMedia('(max-width:900px)').matches;
 
-// Collapse the header controls without changing the reader or tree state.
-{
-  const settingsToggle = document.getElementById('settingsToggle');
-  const topbar = settingsToggle.parentElement;
-  settingsToggle.addEventListener('click', ()=>{
-    const collapsed = topbar.classList.toggle('settings-collapsed');
-    settingsToggle.textContent = collapsed ? '↓ Настройки' : '↑ Настройки';
-    settingsToggle.title = collapsed ? 'Показать настройки' : 'Скрыть настройки';
-    settingsToggle.setAttribute('aria-expanded', String(!collapsed));
+  function sideIsOpen(){
+    return isMobile()
+      ? document.body.classList.contains('side-open')
+      : !layout.classList.contains('side-collapsed');
+  }
+  function setSideOpen(open){
+    if(isMobile()){
+      document.body.classList.toggle('side-open', open);
+      scrim.classList.toggle('show', open || settingsPanel.classList.contains('open'));
+    }else{
+      layout.classList.toggle('side-collapsed', !open);
+    }
+  }
+  function setSettingsOpen(open){
+    settingsPanel.classList.toggle('open', open);
+    settingsPanel.setAttribute('aria-hidden', String(!open));
+    scrim.classList.toggle('show', open || (isMobile() && document.body.classList.contains('side-open')));
+  }
+  document.getElementById('treeBtn').addEventListener('click', ()=> setSideOpen(!sideIsOpen()));
+  document.getElementById('settingsBtn').addEventListener('click', ()=> setSettingsOpen(true));
+  document.getElementById('settingsClose').addEventListener('click', ()=> setSettingsOpen(false));
+  document.getElementById('settingsDone').addEventListener('click', ()=> setSettingsOpen(false));
+  scrim.addEventListener('click', ()=>{ setSettingsOpen(false); if(isMobile()) setSideOpen(false); });
+  document.addEventListener('keydown', (e)=>{
+    if(e.key === 'Escape'){ setSettingsOpen(false); if(isMobile()) setSideOpen(false); }
   });
+  window.addEventListener('resize', ()=>{
+    if(!isMobile()) document.body.classList.remove('side-open');
+    scrim.classList.toggle('show', settingsPanel.classList.contains('open') || (isMobile() && document.body.classList.contains('side-open')));
+  });
+  // На мобильном дерево закрывается после выбора текста или абзаца
+  textList.addEventListener('click', (e)=>{
+    if(!isMobile() || !document.body.classList.contains('side-open')) return;
+    if(e.target.closest('.tree-text, .tree-para')) setTimeout(()=> setSideOpen(false), 60);
+  });
+  document.getElementById('prevBtn').addEventListener('click', goPrev);
+  document.getElementById('nextBtn').addEventListener('click', goNext);
 }
 
 function escapeHtml(s){
@@ -402,8 +513,9 @@ function applySizes(){
   document.documentElement.style.setProperty('--body-size', `${bodySize.value}px`);
   document.documentElement.style.setProperty('--lex-size', `${lexSize.value}px`);
 }
-[devSize, bodySize, lexSize].forEach(el=>el.addEventListener('input', applySizes));
-[toggleDevanagari, toggleTranslit, toggleDesandhi, toggleTranslation, toggleVocab].forEach(el=>el.addEventListener('change', ()=>renderMain()));
+[devSize, bodySize, lexSize].forEach(el=>el.addEventListener('input', ()=>{ applySizes(); saveSettings(); }));
+[toggleDevanagari, toggleTranslit, toggleDesandhi, toggleTranslation, toggleVocab].forEach(el=>el.addEventListener('change', ()=>{ renderMain(); saveSettings(); }));
+applySavedSettings();
 applySizes();
 
 function getSentenceField(s, mode, field){
@@ -966,12 +1078,14 @@ document.querySelectorAll('.modebtn').forEach(btn=>btn.addEventListener('click',
   selectedAnalysisContext = '';
   if(viewMode === 'sentence') currentParagraphFilter = paragraphNo(currentSentence());
   syncButtons();
+  saveSettings();
   buildTextList();
   renderMain();
 }));
 document.querySelectorAll('.sandhibtn').forEach(btn=>btn.addEventListener('click',()=>{
   sandhiMode = btn.dataset.sandhi;
   syncButtons();
+  saveSettings();
   buildTextList();
   buildSentenceList();
   renderMain();
@@ -220663,8 +220777,8 @@ function applyLoadedData(raw){
   currentParagraphFilter = null;
   openGroups = new Set((data.books || []).map((_, idx)=>idx));
   openTexts = new Set([0]);
-  viewMode = 'text';
-  sandhiMode = 'noSandhi';
+  viewMode = (SAVED.viewMode === 'text' || SAVED.viewMode === 'sentence') ? SAVED.viewMode : viewMode;
+  sandhiMode = (SAVED.sandhiMode === 'sandhi' || SAVED.sandhiMode === 'noSandhi') ? SAVED.sandhiMode : sandhiMode;
   syncButtons();
   renderAll();
 }
