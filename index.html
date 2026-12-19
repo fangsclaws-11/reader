@@ -1453,6 +1453,37 @@ function bindInlineNav(){
       else if(sideIsOpen()) setSideOpen(false);
     }
   });
+  // Свайп влево/вправо по области чтения = те же переходы, что и кнопки ‹ ›
+  let swipeX = null, swipeY = 0, swipeT = 0, swipeVertical = false;
+  const swipeSkipSel = 'aside, #sidePanel, #settingsPanel, #scrim, .ctx-backdrop, .dictionary-modal-backdrop, #commentaryModalBackdrop, .table-wrap, .comment-table-wrap, .morph-table-wrap, .dictionary-main-tabs, button, a, input, textarea, select, label';
+  document.addEventListener('touchstart', function(e){
+    if(e.touches.length !== 1){ swipeX = null; return; }
+    const t = e.target;
+    if(t && t.closest && t.closest(swipeSkipSel)){ swipeX = null; return; }
+    swipeX = e.touches[0].clientX;
+    swipeY = e.touches[0].clientY;
+    swipeT = Date.now();
+    swipeVertical = false;
+  }, {passive:true});
+  document.addEventListener('touchmove', function(e){
+    if(swipeX === null || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - swipeX;
+    const dy = e.touches[0].clientY - swipeY;
+    if(Math.abs(dy) > Math.abs(dx) + 10) swipeVertical = true;
+  }, {passive:true});
+  document.addEventListener('touchend', function(e){
+    if(swipeX === null) return;
+    if(e.changedTouches.length !== 1){ swipeX = null; return; }
+    const dx = e.changedTouches[0].clientX - swipeX;
+    const dy = e.changedTouches[0].clientY - swipeY;
+    const dt = Date.now() - swipeT;
+    swipeX = null;
+    if(swipeVertical || dt > 1200) return;
+    if(document.getElementById('commentaryModalBackdrop')) return;
+    if(ctxSheetOpen()) return;
+    if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if(dx < 0) goNext(); else goPrev();
+  });
 })();
 function renderAll(){
   buildTextList();
