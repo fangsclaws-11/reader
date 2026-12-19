@@ -82,10 +82,10 @@
   table{width:100%;border-collapse:collapse;background:#fff;font-size:var(--lex-size)}
   td,th{padding:10px 8px;border-bottom:1px solid #efefef;vertical-align:top;line-height:1.55;text-align:left}
   th{font-weight:600;color:#555;background:#fafafa;position:sticky;top:0;z-index:1}
-  .analysis-table td:first-child,.analysis-table th:first-child{width:1%;min-width:16ch;white-space:nowrap;padding-right:16px}
-  .analysis-table td:nth-child(2),.analysis-table th:nth-child(2){width:1%;min-width:12ch;white-space:nowrap;padding-right:16px}
-  .analysis-table td:nth-child(3),.analysis-table th:nth-child(3){width:1%;min-width:8ch;white-space:nowrap;padding-right:14px}
-  .analysis-table td:nth-child(4),.analysis-table th:nth-child(4){width:1%;min-width:10ch;white-space:nowrap;padding-right:14px}
+  .analysis-table td:first-child,.analysis-table th:first-child{width:1%;min-width:6ch;padding-right:16px}
+  .analysis-table td:nth-child(2),.analysis-table th:nth-child(2){width:1%;min-width:6ch;padding-right:16px}
+  .analysis-table td:nth-child(3),.analysis-table th:nth-child(3){width:1%;min-width:5ch;padding-right:14px}
+  .analysis-table td:nth-child(4),.analysis-table th:nth-child(4){width:1%;min-width:5ch;padding-right:14px}
   .tree-cell{display:flex;align-items:flex-start;gap:6px;min-width:0}
   .tree-toggle{width:22px;height:22px;line-height:18px;border:1px solid #d0d0d4;border-radius:7px;background:#fff;cursor:pointer;padding:0;text-align:center;flex:0 0 22px;font-size:13px;color:#333}
   .tree-toggle.empty-toggle{visibility:hidden}
@@ -159,6 +159,25 @@
     .main{min-height:calc(100vh - 56px)}
     .topbar .book-title{font-size:14px}
   }
+
+  .tap-word{cursor:pointer;border-radius:4px}
+  .tap-word:active{background:var(--accent)}
+  .ctx-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.32);z-index:1100;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .18s}
+  .ctx-backdrop.show{opacity:1;pointer-events:auto}
+  .ctx-sheet{width:min(560px,100%);background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.22);padding:10px 12px calc(12px + env(safe-area-inset-bottom));transform:translateY(24px);transition:transform .2s;max-height:80vh;overflow:auto}
+  .ctx-backdrop.show .ctx-sheet{transform:none}
+  .ctx-word{font-size:22px;font-weight:700;padding:8px 4px 4px;overflow-wrap:anywhere}
+  .ctx-word.devanagari{font-size:26px}
+  .ctx-items:first-of-type .ctx-item{border-top:none}
+  .ctx-item{display:block;width:100%;text-align:left;padding:13px 10px;border:0;border-top:1px solid #f0f0f2;background:none;font-size:16px;cursor:pointer}
+  .ctx-item:active{background:#f2f5ff}
+  .row-detail{padding:2px 4px 6px}
+  .row-detail-field{margin:10px 2px}
+  .row-detail-label{font-size:12px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+  .row-detail-value{font-size:17px;line-height:1.5;overflow-wrap:anywhere}
+  .analysis-row.flash-analysis-row td{background:#fde68a!important;transition:background .4s}
+  .ctx-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:1200;opacity:0;transition:opacity .2s;pointer-events:none}
+  .ctx-toast.show{opacity:1}
 </style>
 </head>
 <body>
@@ -857,7 +876,8 @@ function renderParagraphs(paragraphs, className){
   return `<div class="${className}">${paragraphs.map(p=>{
     const entry = typeof p === 'string' ? {paragraph:'', text:p} : p;
     const attr = entry.paragraph !== '' ? ` data-para="${escapeHtml(entry.paragraph)}"` : '';
-    return `<p class="text-paragraph"${attr}>${escapeHtml(entry.text || '')}</p>`;
+    const textHtml = (className === 'devanagari' || className === 'translit') ? wrapTapWords(entry.text || '') : escapeHtml(entry.text || '');
+    return `<p class="text-paragraph"${attr}>${textHtml}</p>`;
   }).join('')}</div>`;
 }
 function shortPreview(value, max=58){
@@ -880,6 +900,9 @@ function currentParagraphNumber(){
   return paragraphNo(currentSentence());
 }
 function renderTextValue(value, className){
+  if(className === 'devanagari' || className === 'translit'){
+    return `<div class="${className}">${wrapTapWords(value || '')}</div>`;
+  }
   return `<div class="${className}">${escapeHtml(value || '')}</div>`;
 }
 function renderSection(label, html){
@@ -978,7 +1001,7 @@ function renderAnalysisRow(row, depth, path){
   const meaning = row?.meaning || '';
   const SystemMinion = row?.SystemMinion || '';
   const selected = selectedAnalysisContext === currentAnalysisContextKey() && selectedAnalysisRowKey === path;
-  let html = `<tr class="analysis-row depth-${Math.min(depth,3)} ${selected ? 'selected-analysis-row' : ''}" data-analysis-key="${escapeHtml(path)}" data-row-id="${escapeHtml(id)}" data-form="${escapeHtml(form)}" data-stem="${escapeHtml(stem)}" data-morph="${escapeHtml(morph)}" data-lex="${escapeHtml(lex)}" data-meaning="${escapeHtml(meaning)}" data-system-minion="${escapeHtml(SystemMinion)}"><td><div class="tree-cell" style="padding-left:${depth*18}px">${toggle}<span class="row-marker">${escapeHtml(marker)}</span><span class="row-form">${escapeHtml(form)}</span></div></td><td>${escapeHtml(stem)}</td><td>${escapeHtml(morph)}</td><td>${escapeHtml(lex)}</td><td>${escapeHtml(meaning)}</td></tr>`;
+  let html = `<tr class="analysis-row depth-${Math.min(depth,3)} ${selected ? 'selected-analysis-row' : ''}" data-analysis-key="${escapeHtml(path)}" data-row-id="${escapeHtml(id)}" data-form="${escapeHtml(form)}" data-stem="${escapeHtml(stem)}" data-morph="${escapeHtml(morph)}" data-lex="${escapeHtml(lex)}" data-meaning="${escapeHtml(meaning)}" data-system-minion="${escapeHtml(SystemMinion)}"><td><div class="tree-cell" style="padding-left:${depth*18}px">${toggle}<span class="row-marker">${escapeHtml(marker)}</span><span class="row-form">${escapeHtml(form)}</span></div></td><td>${escapeHtml(meaning)}</td><td>${escapeHtml(stem)}</td><td>${escapeHtml(morph)}</td><td>${escapeHtml(lex)}</td></tr>`;
   if(hasChildren && expanded){
     html += row.children.map((child, idx)=>renderAnalysisRow(child, depth+1, `${id}.${idx+1}`)).join('');
   }
@@ -1002,9 +1025,7 @@ function renderViewBar(){
     const pos = entries.findIndex(p => Number(p.paragraph) === Number(currentParagraphFilter));
     if(pos >= 0) counter = `Абзац ${pos+1}/${entries.length}`;
   }
-  const copyButton = viewMode === 'sentence'
-    ? '<button class="navbtn" id="copyWordformBtn" title="Скопировать выбранную словоформу в TSV: Devanagari, IAST, перевод, пометки">Словоформа</button><button class="navbtn" id="copyWordBtn" title="Скопировать основу слова в TSV: Devanagari, IAST, SystemMinion, пометки">Слово</button>'
-    : '';
+  const copyButton = '';
   const commentaryButton = getTextCommentary()
     ? '<button class="navbtn" id="textCommentaryBtn" title="Открыть комментарий к текущей главке">Комментарий</button>'
     : '';
@@ -1063,18 +1084,11 @@ function renderMain(){
     renderMain();
   }));
   mainView.querySelectorAll('.analysis-row').forEach(row=>row.addEventListener('click',()=>{
-    selectedAnalysisRowKey = row.dataset.analysisKey || '';
-    selectedAnalysisContext = currentAnalysisContextKey();
-    selectedAnalysisRowData = {
-      form: row.dataset.form || '',
-      stem: row.dataset.stem || '',
-      morph: row.dataset.morph || '',
-      lex: row.dataset.lex || '',
-      meaning: row.dataset.meaning || '',
-      SystemMinion: row.dataset.systemMinion || ''
-    };
-    mainView.querySelectorAll('.analysis-row.selected-analysis-row').forEach(el=>el.classList.remove('selected-analysis-row'));
-    row.classList.add('selected-analysis-row');
+    selectAnalysisRowEl(row);
+    openWordMenu({ word: row.dataset.form || '', isDev: false, rowData: rowToMenuData(row), rowEl });
+  }));
+  mainView.querySelectorAll('.tap-word').forEach(el=>el.addEventListener('click',()=>{
+    openWordMenu({ word: el.dataset.word || el.textContent || '', isDev: el.dataset.dev === '1' });
   }));
 }
 function syncButtons(){
@@ -1171,6 +1185,244 @@ function goNext(){
   }
   renderAll();
 }
+
+function isDevTokenChar(ch){ return /[\u0900-\u097F]/.test(ch) && ch !== '\u0964' && ch !== '\u0965'; }
+function isLatTokenChar(ch){ return /[A-Za-z\u00C0-\u024F\u0300-\u036F]/.test(ch); }
+function wrapTapWords(value){
+  const text = String(value || '');
+  let out = '';
+  let i = 0;
+  while(i < text.length){
+    const ch = text[i];
+    if(!isDevTokenChar(ch) && !isLatTokenChar(ch)){
+      out += escapeHtml(ch);
+      i++;
+      continue;
+    }
+    const isDev = isDevTokenChar(ch);
+    let j = i;
+    while(j < text.length){
+      const c2 = text[j];
+      if(isDev ? isDevTokenChar(c2) : isLatTokenChar(c2)) j++;
+      else break;
+    }
+    const word = text.slice(i, j);
+    out += `<span class="tap-word" data-dev="${isDev ? 1 : 0}" data-word="${escapeHtml(word)}">${escapeHtml(word)}</span>`;
+    i = j;
+  }
+  return out;
+}
+function rowToMenuData(row){
+  return {
+    form: row.dataset.form || '',
+    stem: row.dataset.stem || '',
+    morph: row.dataset.morph || '',
+    lex: row.dataset.lex || '',
+    meaning: row.dataset.meaning || '',
+    SystemMinion: row.dataset.systemMinion || ''
+  };
+}
+function selectAnalysisRowEl(row){
+  selectedAnalysisRowKey = row.dataset.analysisKey || '';
+  selectedAnalysisContext = currentAnalysisContextKey();
+  selectedAnalysisRowData = rowToMenuData(row);
+  mainView.querySelectorAll('.analysis-row.selected-analysis-row').forEach(el=>el.classList.remove('selected-analysis-row'));
+  row.classList.add('selected-analysis-row');
+}
+function commonPrefixLen(a, b){
+  const n = Math.min(a.length, b.length);
+  let i = 0;
+  while(i < n && a[i] === b[i]) i++;
+  return i;
+}
+function normLatWord(s){
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036F]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+}
+function normDevWord(s){
+  return String(s || '').replace(/[\u0964\u0965]/g, '').trim();
+}
+function wordCandidates(word, isDev){
+  const list = new Set();
+  const add = v => { const t = String(v || '').trim(); if(t) list.add(t); };
+  add(word);
+  if(isDev){
+    add(normDevWord(word));
+    if(normDevWord(word).startsWith('\u093D')) add('\u0905' + normDevWord(word).slice(1));
+    if(normDevWord(word).endsWith('\u094B')) add(normDevWord(word).slice(0, -1) + '\u0903');
+  } else {
+    const w = normLatWord(word);
+    add(w);
+    if(w.length >= 3) add('a' + w);
+    if(w.endsWith('o') && w.length >= 3) add(w.slice(0, -1) + 'ah');
+    if(w.endsWith('e') && w.length >= 3) add(w.slice(0, -1) + 'ah');
+  }
+  return list;
+}
+function findAnalysisRowForWord(word, isDev){
+  const rows = Array.from(mainView.querySelectorAll('.analysis-row'));
+  if(!rows.length) return null;
+  const candidates = wordCandidates(word, isDev);
+  let best = null;
+  let bestScore = 0;
+  rows.forEach(row=>{
+    const rawForm = row.dataset.form || '';
+    if(!rawForm) return;
+    const target = isDev ? normDevWord(iastToDevanagari(rawForm)) : normLatWord(rawForm);
+    if(!target) return;
+    let score = 0;
+    if(candidates.has(target)) score = 1000;
+    else {
+      for(const c of candidates){
+        const p = commonPrefixLen(c, target);
+        if(p >= 3) score = Math.max(score, 100 + p);
+      }
+    }
+    if(score > bestScore){ bestScore = score; best = row; }
+  });
+  return bestScore > 0 ? best : null;
+}
+function closeCtxSheet(){
+  const backdrop = document.getElementById('ctxBackdrop');
+  if(backdrop) backdrop.remove();
+}
+function ctxSheetOpen(){ return !!document.getElementById('ctxBackdrop'); }
+function showCtxToast(text){
+  let toast = document.getElementById('ctxToast');
+  if(!toast){
+    toast = document.createElement('div');
+    toast.id = 'ctxToast';
+    toast.className = 'ctx-toast';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = text;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(()=>toast.classList.remove('show'), 1400);
+}
+function menuTsvWordform(rowData){
+  const form = cleanTsvCell(rowData.form || '');
+  const meaning = cleanTsvCell(rowData.meaning || '');
+  const notes = [cleanTsvCell(rowData.morph || ''), cleanTsvCell(rowData.lex || '')].filter(Boolean).join(' ');
+  return [cleanTsvCell(iastToDevanagari(form)), form, meaning, notes].join('\t');
+}
+function menuTsvWord(rowData){
+  const stem = cleanTsvCell(rowData.stem || '');
+  const stemMeaning = cleanTsvCell(rowData.SystemMinion || '') || 'Mining';
+  const notes = [cleanTsvCell(rowData.morph || ''), cleanTsvCell(rowData.lex || '')].filter(Boolean).join(' ');
+  return [cleanTsvCell(iastToDevanagari(stem)), stem, stemMeaning, notes].join('\t');
+}
+async function menuCopy(text){
+  const ok = await copyTextWithFallback(text);
+  showCtxToast(ok ? 'Скопировано' : 'Ошибка копирования');
+}
+function menuOpenDictionary(menu){
+  let ctx = null;
+  if(menu.rowData){
+    const stem = String(menu.rowData.stem || '').trim();
+    const form = String(menu.rowData.form || '').trim();
+    ctx = {
+      query: String(stem || form || menu.word || '').trim(),
+      dict_key: '',
+      stem: stem || form,
+      form: form || stem,
+      morph: String(menu.rowData.morph || ''),
+      lex: String(menu.rowData.lex || '')
+    };
+  } else {
+    const w = String(menu.word || '').trim();
+    ctx = { query: w, dict_key: '', stem: w, form: w, morph: '', lex: '' };
+  }
+  if(!ctx.query) return;
+  let ok = false;
+  try{ ok = !!(window.SanskritTools && window.SanskritTools.open(ctx)); }
+  catch(error){ console.error('Sanskrit tools: menu open failed', error); }
+  if(!ok) showCtxToast('Словарь недоступен');
+}
+function openRowDetailSheet(menu){
+  const d = menu.rowData;
+  if(!d) return;
+  const fields = [
+    { label: 'Словоформа', value: d.form, dev: false },
+    { label: 'Перевод', value: d.meaning, dev: false },
+    { label: 'Основа', value: d.stem, dev: false },
+    { label: 'Морфология', value: d.morph, dev: false },
+    { label: 'Лексема', value: d.lex, dev: false }
+  ];
+  if(d.SystemMinion) fields.push({ label: 'Значение основы', value: d.SystemMinion, dev: false });
+  const devDisplay = cleanTsvCell(iastToDevanagari(d.form || ''));
+  const head = devDisplay || d.form || '';
+  const body = fields.filter(f => cleanTsvCell(f.value)).map(f =>
+    `<div class="row-detail-field"><div class="row-detail-label">${escapeHtml(f.label)}</div><div class="row-detail-value${f.dev ? ' devanagari' : ''}">${escapeHtml(f.value)}</div></div>`
+  ).join('');
+  openCtxBackdrop(`
+    <div class="ctx-word${/[\u0900-\u097F]/.test(head) ? ' devanagari' : ''}">${escapeHtml(head)}</div>
+    <div class="row-detail">${body}</div>
+    <button type="button" class="donebtn" data-ctx-show-row>Показать в таблице</button>
+  `, [
+    { sel: '[data-ctx-show-row]', fn: ()=>showRowInTable(menu.rowEl) }
+  ]);
+}
+function showRowInTable(rowEl){
+  closeCtxSheet();
+  if(!rowEl || !rowEl.isConnected) return;
+  rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  rowEl.classList.remove('flash-analysis-row');
+  void rowEl.offsetWidth;
+  rowEl.classList.add('flash-analysis-row');
+  setTimeout(()=>rowEl.classList.remove('flash-analysis-row'), 1800);
+}
+function openCtxBackdrop(innerHtml, handlers){
+  closeCtxSheet();
+  const backdrop = document.createElement('div');
+  backdrop.id = 'ctxBackdrop';
+  backdrop.className = 'ctx-backdrop';
+  backdrop.innerHTML = `<div class="ctx-sheet" role="dialog" aria-modal="true">${innerHtml}</div>`;
+  backdrop.addEventListener('click', ev=>{ if(ev.target === backdrop) closeCtxSheet(); });
+  (handlers || []).forEach(h => {
+    const el = backdrop.querySelector(h.sel);
+    if(el) el.addEventListener('click', h.fn);
+  });
+  document.body.appendChild(backdrop);
+  requestAnimationFrame(()=>backdrop.classList.add('show'));
+  return backdrop;
+}
+function openWordMenu(menu){
+  if(!menu || !menu.word) return;
+  if(menu.rowEl && menu.rowEl.isConnected){
+    if(!menu.rowData) menu.rowData = rowToMenuData(menu.rowEl);
+    selectAnalysisRowEl(menu.rowEl);
+  } else if(!menu.rowData){
+    const matched = findAnalysisRowForWord(menu.word, !!menu.isDev);
+    if(matched){
+      menu.rowData = rowToMenuData(matched);
+      menu.rowEl = matched;
+      selectAnalysisRowEl(matched);
+    }
+  }
+  if(menu.rowData && !menu.isDev && !menu.wordDev){
+    menu.wordDev = cleanTsvCell(iastToDevanagari(menu.rowData.form || '')) || menu.word;
+  }
+  const head = menu.isDev ? menu.word : (menu.wordDev || menu.word);
+  const items = [];
+  if(menu.rowData){
+    items.push({ label: 'Строка в таблице', fn: ()=>openRowDetailSheet(menu) });
+    items.push({ label: 'Копировать словоформу', fn: ()=>menuCopy(menuTsvWordform(menu.rowData)) });
+  }
+  items.push({
+    label: 'Копировать слово',
+    fn: ()=>menuCopy(menu.rowData ? menuTsvWord(menu.rowData) : cleanTsvCell(menu.word))
+  });
+  items.push({ label: 'Словарь', fn: ()=>menuOpenDictionary(menu) });
+  const itemsHtml = items.map(it =>
+    `<div class="ctx-items"><button type="button" class="ctx-item" data-ctx-item="${escapeHtml(it.label)}">${escapeHtml(it.label)}</button></div>`
+  ).join('');
+  openCtxBackdrop(`<div class="ctx-word${/[\u0900-\u097F]/.test(head) ? ' devanagari' : ''}">${escapeHtml(head)}</div>${itemsHtml}`,
+    items.map((it, idx) => ({ sel: `[data-ctx-item="${escapeHtml(it.label)}"]`, fn: ()=>{ closeCtxSheet(); it.fn(); } }))
+  );
+}
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape' && ctxSheetOpen()){ e.preventDefault(); closeCtxSheet(); }
+});
 function bindInlineNav(){
   const prev = document.getElementById('prevInline');
   const next = document.getElementById('nextInline');
