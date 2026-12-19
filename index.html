@@ -166,15 +166,20 @@
   .ctx-backdrop.show{opacity:1;pointer-events:auto}
   .ctx-sheet{width:min(560px,100%);background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.22);padding:10px 12px calc(12px + env(safe-area-inset-bottom));transform:translateY(24px);transition:transform .2s;max-height:80vh;overflow:auto}
   .ctx-backdrop.show .ctx-sheet{transform:none}
-  .ctx-word{font-size:22px;font-weight:700;padding:8px 4px 4px;overflow-wrap:anywhere}
+  .ctx-word{font-size:22px;font-weight:700;padding:6px 4px 4px;overflow-wrap:anywhere}
   .ctx-word.devanagari{font-size:26px}
   .ctx-items:first-of-type .ctx-item{border-top:none}
   .ctx-item{display:block;width:100%;text-align:left;padding:13px 10px;border:0;border-top:1px solid #f0f0f2;background:none;font-size:16px;cursor:pointer}
   .ctx-item:active{background:#f2f5ff}
   .row-detail{padding:2px 4px 6px}
   .row-detail-field{margin:10px 2px}
-  .row-detail-label{font-size:12px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+  
   .row-detail-value{font-size:17px;line-height:1.5;overflow-wrap:anywhere}
+.ctx-icons{display:flex;gap:8px;padding:8px 2px 0;align-items:center}
+.ctx-iconbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:34px;height:34px;flex:none;padding:0;border:1px solid #e3e7f0;border-radius:9px;background:#fafbfe;cursor:pointer;color:#444}
+.ctx-iconbtn:active{background:var(--accent);border-color:var(--accent-border)}
+.ctx-iconbtn svg{color:#5b6b8c;flex:none}
+.ctx-iconbtn span{display:none}
   .analysis-row.flash-analysis-row td{background:#fde68a!important;transition:background .4s}
   .ctx-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:1200;opacity:0;transition:opacity .2s;pointer-events:none}
   .ctx-toast.show{opacity:1}
@@ -1085,7 +1090,7 @@ function renderMain(){
   }));
   mainView.querySelectorAll('.analysis-row').forEach(row=>row.addEventListener('click',()=>{
     selectAnalysisRowEl(row);
-    openWordMenu({ word: row.dataset.form || '', isDev: false, rowData: rowToMenuData(row), rowEl });
+    openWordMenu({ word: row.dataset.form || '', isDev: false, rowData: rowToMenuData(row), rowEl: row });
   }));
   mainView.querySelectorAll('.tap-word').forEach(el=>el.addEventListener('click',()=>{
     openWordMenu({ word: el.dataset.word || el.textContent || '', isDev: el.dataset.dev === '1' });
@@ -1281,6 +1286,92 @@ function findAnalysisRowForWord(word, isDev){
   });
   return bestScore > 0 ? best : null;
 }
+function flattenAnalysisData(rows){
+  const out = [];
+  const walk = (list, baseId) => {
+    (list || []).forEach((row, idx)=>{
+      const path = `${baseId}.${idx+1}`;
+      const id = rowId(row, path);
+      out.push({ row, path });
+      if(rowHasChildren(row)) walk(row.children, id);
+    });
+  };
+  (rows || []).forEach((row, idx)=>{
+    const path = `row-${idx+1}`;
+    const id = rowId(row, path);
+    out.push({ row, path });
+    if(rowHasChildren(row)) walk(row.children, id);
+  });
+  return out;
+}
+function analysisDataToMenuData(row){
+  return {
+    form: String(row?.form || ''),
+    stem: String(row?.stem || ''),
+    morph: String(row?.morph || ''),
+    lex: String(row?.lex || ''),
+    meaning: String(row?.meaning || ''),
+    SystemMinion: String(row?.SystemMinion || '')
+  };
+}
+function findAnalysisDataForWord(word, isDev){
+  const sentences = currentSentences();
+  if(!sentences.length) return null;
+  const candidates = wordCandidates(word, isDev);
+  const paraFilter = currentParagraphFilter;
+  let best = null;
+  let bestScore = 0;
+  let bestSentenceIdx = -1;
+  sentences.forEach((s, idx)=>{
+    if(paraFilter != null && paragraphNo(s) !== Number(paraFilter)) return;
+    const entries = flattenAnalysisData(sentenceAnalysisRows(s));
+    entries.forEach(entry=>{
+      const rawForm = String(entry.row?.form || '');
+      if(!rawForm) return;
+      const target = isDev ? normDevWord(iastToDevanagari(rawForm)) : normLatWord(rawForm);
+      if(!target) return;
+      let score = 0;
+      if(candidates.has(target)) score = 1000;
+      else {
+        for(const c of candidates){
+          const p = commonPrefixLen(c, target);
+          if(p >= 3) score = Math.max(score, 100 + p);
+        }
+      }
+      if(score > bestScore){ bestScore = score; best = entry; bestSentenceIdx = idx; }
+    });
+  });
+  return bestScore > 0 ? { row: best.row, path: best.path, sentenceIdx: bestSentenceIdx } : null;
+}
+function showRowInTableForMenu(menu){
+  closeCtxSheet();
+  const findById = (id)=>{
+    if(!id) return null;
+    let found = null;
+    mainView.querySelectorAll('.analysis-row').forEach(el=>{
+      if(!found && el.dataset.analysisKey === id) found = el;
+    });
+    return found;
+  };
+  let row = (menu.rowEl && menu.rowEl.isConnected) ? menu.rowEl : findById(menu.rowId);
+  if(!row){
+    if(Number.isInteger(menu.sentenceIdx) && menu.sentenceIdx >= 0 && currentSentences()[menu.sentenceIdx]){
+      currentSentenceIdx = menu.sentenceIdx;
+      currentParagraphFilter = paragraphNo(currentSentence());
+    }
+    if(viewMode !== 'sentence'){ viewMode = 'sentence'; syncButtons(); }
+    if(!toggleVocab.checked){ toggleVocab.checked = true; saveSettings(); }
+    renderMain();
+    row = findById(menu.rowId);
+  }
+  if(!row){ showCtxToast('Строка не найдена'); return; }
+  selectAnalysisRowEl(row);
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.remove('flash-analysis-row');
+  void row.offsetWidth;
+  row.classList.add('flash-analysis-row');
+  setTimeout(()=>row.classList.remove('flash-analysis-row'), 1800);
+}
 function closeCtxSheet(){
   const backdrop = document.getElementById('ctxBackdrop');
   if(backdrop) backdrop.remove();
@@ -1338,30 +1429,6 @@ function menuOpenDictionary(menu){
   catch(error){ console.error('Sanskrit tools: menu open failed', error); }
   if(!ok) showCtxToast('Словарь недоступен');
 }
-function openRowDetailSheet(menu){
-  const d = menu.rowData;
-  if(!d) return;
-  const fields = [
-    { label: 'Словоформа', value: d.form, dev: false },
-    { label: 'Перевод', value: d.meaning, dev: false },
-    { label: 'Основа', value: d.stem, dev: false },
-    { label: 'Морфология', value: d.morph, dev: false },
-    { label: 'Лексема', value: d.lex, dev: false }
-  ];
-  if(d.SystemMinion) fields.push({ label: 'Значение основы', value: d.SystemMinion, dev: false });
-  const devDisplay = cleanTsvCell(iastToDevanagari(d.form || ''));
-  const head = devDisplay || d.form || '';
-  const body = fields.filter(f => cleanTsvCell(f.value)).map(f =>
-    `<div class="row-detail-field"><div class="row-detail-label">${escapeHtml(f.label)}</div><div class="row-detail-value${f.dev ? ' devanagari' : ''}">${escapeHtml(f.value)}</div></div>`
-  ).join('');
-  openCtxBackdrop(`
-    <div class="ctx-word${/[\u0900-\u097F]/.test(head) ? ' devanagari' : ''}">${escapeHtml(head)}</div>
-    <div class="row-detail">${body}</div>
-    <button type="button" class="donebtn" data-ctx-show-row>Показать в таблице</button>
-  `, [
-    { sel: '[data-ctx-show-row]', fn: ()=>showRowInTable(menu.rowEl) }
-  ]);
-}
 function showRowInTable(rowEl){
   closeCtxSheet();
   if(!rowEl || !rowEl.isConnected) return;
@@ -1386,6 +1453,9 @@ function openCtxBackdrop(innerHtml, handlers){
   requestAnimationFrame(()=>backdrop.classList.add('show'));
   return backdrop;
 }
+const ICON_COPY = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ICON_WORD = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M9 19h6"/></svg>';
+const ICON_BOOK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>';
 function openWordMenu(menu){
   if(!menu || !menu.word) return;
   if(menu.rowEl && menu.rowEl.isConnected){
@@ -1397,27 +1467,46 @@ function openWordMenu(menu){
       menu.rowData = rowToMenuData(matched);
       menu.rowEl = matched;
       selectAnalysisRowEl(matched);
+    } else {
+      const dataMatch = findAnalysisDataForWord(menu.word, !!menu.isDev);
+      if(dataMatch){
+        menu.rowData = analysisDataToMenuData(dataMatch.row);
+        menu.rowId = dataMatch.path;
+        menu.sentenceIdx = dataMatch.sentenceIdx;
+      }
     }
   }
   if(menu.rowData && !menu.isDev && !menu.wordDev){
     menu.wordDev = cleanTsvCell(iastToDevanagari(menu.rowData.form || '')) || menu.word;
   }
   const head = menu.isDev ? menu.word : (menu.wordDev || menu.word);
-  const items = [];
-  if(menu.rowData){
-    items.push({ label: 'Строка в таблице', fn: ()=>openRowDetailSheet(menu) });
-    items.push({ label: 'Копировать словоформу', fn: ()=>menuCopy(menuTsvWordform(menu.rowData)) });
-  }
-  items.push({
-    label: 'Копировать слово',
-    fn: ()=>menuCopy(menu.rowData ? menuTsvWord(menu.rowData) : cleanTsvCell(menu.word))
-  });
-  items.push({ label: 'Словарь', fn: ()=>menuOpenDictionary(menu) });
-  const itemsHtml = items.map(it =>
-    `<div class="ctx-items"><button type="button" class="ctx-item" data-ctx-item="${escapeHtml(it.label)}">${escapeHtml(it.label)}</button></div>`
+  const d = menu.rowData;
+  const fields = d ? [
+    { label: 'Слово', value: d.stem },
+    { label: 'Перевод слова', value: d.SystemMinion },
+    { label: 'Словоформа', value: d.form },
+    { label: 'Перевод словоформы', value: d.meaning },
+    { label: 'Морфология', value: d.morph },
+    { label: 'Лексема', value: d.lex }
+  ] : [];
+  const body = fields.filter(f => cleanTsvCell(f.value)).map(f =>
+    `<div class="row-detail-field"><div class="row-detail-value">${escapeHtml(f.value)}</div></div>`
   ).join('');
-  openCtxBackdrop(`<div class="ctx-word${/[\u0900-\u097F]/.test(head) ? ' devanagari' : ''}">${escapeHtml(head)}</div>${itemsHtml}`,
-    items.map((it, idx) => ({ sel: `[data-ctx-item="${escapeHtml(it.label)}"]`, fn: ()=>{ closeCtxSheet(); it.fn(); } }))
+  const actionsHtml = '<div class="ctx-icons">'
+    + `<button type="button" class="ctx-iconbtn" data-ctx-act="wordform" title="Копировать словоформу">${ICON_COPY}<span>Форма</span></button>`
+    + `<button type="button" class="ctx-iconbtn" data-ctx-act="word" title="Копировать слово">${ICON_WORD}<span>Слово</span></button>`
+    + `<button type="button" class="ctx-iconbtn" data-ctx-act="dict" title="Открыть словарь">${ICON_BOOK}<span>Словарь</span></button>`
+    + '</div>';
+  const showRowBtn = d ? '<button type="button" class="donebtn" data-ctx-show-row>Показать в таблице</button>' : '';
+  const handlers = [
+    { sel: '[data-ctx-act="wordform"]', fn: ()=>menuCopy(menu.rowData ? menuTsvWordform(menu.rowData) : cleanTsvCell(menu.word)) },
+    { sel: '[data-ctx-act="word"]', fn: ()=>menuCopy(menu.rowData ? menuTsvWord(menu.rowData) : cleanTsvCell(menu.word)) },
+    { sel: '[data-ctx-act="dict"]', fn: ()=>{ closeCtxSheet(); menuOpenDictionary(menu); } }
+  ];
+  if(d) handlers.push({ sel: '[data-ctx-show-row]', fn: ()=>showRowInTableForMenu(menu) });
+  openCtxBackdrop(
+    `${actionsHtml}<div class="ctx-word${/[\u0900-\u097F]/.test(head) ? ' devanagari' : ''}">${escapeHtml(head)}</div>${body ? `<div class="row-detail">${body}</div>` : ''}${showRowBtn}`,
+    handlers
   );
 }
 document.addEventListener('keydown', function(e){
@@ -1453,37 +1542,45 @@ function bindInlineNav(){
       else if(sideIsOpen()) setSideOpen(false);
     }
   });
-  // Свайп влево/вправо по области чтения = те же переходы, что и кнопки ‹ ›
-  let swipeX = null, swipeY = 0, swipeT = 0, swipeVertical = false;
-  const swipeSkipSel = 'aside, #sidePanel, #settingsPanel, #scrim, .ctx-backdrop, .dictionary-modal-backdrop, #commentaryModalBackdrop, .table-wrap, .comment-table-wrap, .morph-table-wrap, .dictionary-main-tabs, button, a, input, textarea, select, label';
-  document.addEventListener('touchstart', function(e){
-    if(e.touches.length !== 1){ swipeX = null; return; }
-    const t = e.target;
-    if(t && t.closest && t.closest(swipeSkipSel)){ swipeX = null; return; }
-    swipeX = e.touches[0].clientX;
-    swipeY = e.touches[0].clientY;
-    swipeT = Date.now();
-    swipeVertical = false;
-  }, {passive:true});
-  document.addEventListener('touchmove', function(e){
-    if(swipeX === null || e.touches.length !== 1) return;
-    const dx = e.touches[0].clientX - swipeX;
-    const dy = e.touches[0].clientY - swipeY;
-    if(Math.abs(dy) > Math.abs(dx) + 10) swipeVertical = true;
-  }, {passive:true});
-  document.addEventListener('touchend', function(e){
-    if(swipeX === null) return;
-    if(e.changedTouches.length !== 1){ swipeX = null; return; }
-    const dx = e.changedTouches[0].clientX - swipeX;
-    const dy = e.changedTouches[0].clientY - swipeY;
-    const dt = Date.now() - swipeT;
-    swipeX = null;
-    if(swipeVertical || dt > 1200) return;
+})();
+(function(){
+  let swX = 0, swY = 0, swT = 0, tracking = false;
+  const isScrollableX = (el)=>{
+    for(let n = el; n && n !== document.body; n = n.parentElement){
+      if(n.scrollWidth > n.clientWidth + 2){
+        const ov = getComputedStyle(n).overflowX;
+        if(ov === 'auto' || ov === 'scroll' || ov === 'overlay') return true;
+      }
+    }
+    return false;
+  };
+  const inInteractive = (el)=>{
+    return !!(el.closest && el.closest('button, a, input, textarea, select, .table-wrap, .ctx-backdrop, #commentaryModalBackdrop, #settingsPanel, .side-panel'));
+  };
+  document.addEventListener('touchstart', (ev)=>{
+    if(ev.touches.length !== 1){ tracking = false; return; }
+    const target = ev.target;
+    if(!target || !target.closest){ tracking = false; return; }
+    if(target.closest('#ctxBackdrop, #commentaryModalBackdrop, #settingsPanel, .side-panel')){ tracking = false; return; }
+    if(inInteractive(target) || isScrollableX(target)){ tracking = false; return; }
+    const t = ev.touches[0];
+    swX = t.clientX; swY = t.clientY; swT = Date.now(); tracking = true;
+  }, { passive: true });
+  document.addEventListener('touchend', (ev)=>{
+    if(!tracking) return;
+    tracking = false;
+    const sp = document.getElementById('settingsPanel');
+    if(sp && sp.classList.contains('show')) return;
+    if(document.getElementById('ctxBackdrop')) return;
     if(document.getElementById('commentaryModalBackdrop')) return;
-    if(ctxSheetOpen()) return;
-    if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const t = ev.changedTouches && ev.changedTouches[0];
+    if(!t) return;
+    const dx = t.clientX - swX, dy = t.clientY - swY, dt = Date.now() - swT;
+    if(dt > 1200) return;
+    if(Math.abs(dx) < 60) return;
+    if(Math.abs(dx) < Math.abs(dy) * 1.5) return;
     if(dx < 0) goNext(); else goPrev();
-  });
+  }, { passive: true });
 })();
 function renderAll(){
   buildTextList();
