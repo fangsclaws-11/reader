@@ -166,7 +166,7 @@
   .ctx-backdrop.show{opacity:1;pointer-events:auto}
   .ctx-sheet{width:min(560px,100%);background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.22);padding:10px 12px calc(12px + env(safe-area-inset-bottom));transform:translateY(24px);transition:transform .2s;max-height:80vh;overflow:auto}
   .ctx-backdrop.show .ctx-sheet{transform:none}
-  .ctx-word{font-size:22px;font-weight:700;padding:6px 4px 4px;overflow-wrap:anywhere}
+  .ctx-word{font-size:22px;font-weight:700;overflow-wrap:anywhere;flex:1;min-width:0}
   .ctx-word.devanagari{font-size:26px}
   .ctx-items:first-of-type .ctx-item{border-top:none}
   .ctx-item{display:block;width:100%;text-align:left;padding:13px 10px;border:0;border-top:1px solid #f0f0f2;background:none;font-size:16px;cursor:pointer}
@@ -175,7 +175,8 @@
   .row-detail-field{margin:10px 2px}
   
   .row-detail-value{font-size:17px;line-height:1.5;overflow-wrap:anywhere}
-.ctx-icons{display:flex;gap:8px;padding:8px 2px 0;align-items:center}
+.ctx-headrow{display:flex;gap:12px;align-items:center;padding:8px 2px 0}
+.ctx-icons{display:flex;gap:8px;align-items:center;flex:none}
 .ctx-iconbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:34px;height:34px;flex:none;padding:0;border:1px solid #e3e7f0;border-radius:9px;background:#fafbfe;cursor:pointer;color:#444}
 .ctx-iconbtn:active{background:var(--accent);border-color:var(--accent-border)}
 .ctx-iconbtn svg{color:#5b6b8c;flex:none}
@@ -1343,35 +1344,6 @@ function findAnalysisDataForWord(word, isDev){
   });
   return bestScore > 0 ? { row: best.row, path: best.path, sentenceIdx: bestSentenceIdx } : null;
 }
-function showRowInTableForMenu(menu){
-  closeCtxSheet();
-  const findById = (id)=>{
-    if(!id) return null;
-    let found = null;
-    mainView.querySelectorAll('.analysis-row').forEach(el=>{
-      if(!found && el.dataset.analysisKey === id) found = el;
-    });
-    return found;
-  };
-  let row = (menu.rowEl && menu.rowEl.isConnected) ? menu.rowEl : findById(menu.rowId);
-  if(!row){
-    if(Number.isInteger(menu.sentenceIdx) && menu.sentenceIdx >= 0 && currentSentences()[menu.sentenceIdx]){
-      currentSentenceIdx = menu.sentenceIdx;
-      currentParagraphFilter = paragraphNo(currentSentence());
-    }
-    if(viewMode !== 'sentence'){ viewMode = 'sentence'; syncButtons(); }
-    if(!toggleVocab.checked){ toggleVocab.checked = true; saveSettings(); }
-    renderMain();
-    row = findById(menu.rowId);
-  }
-  if(!row){ showCtxToast('Строка не найдена'); return; }
-  selectAnalysisRowEl(row);
-  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  row.classList.remove('flash-analysis-row');
-  void row.offsetWidth;
-  row.classList.add('flash-analysis-row');
-  setTimeout(()=>row.classList.remove('flash-analysis-row'), 1800);
-}
 function closeCtxSheet(){
   const backdrop = document.getElementById('ctxBackdrop');
   if(backdrop) backdrop.remove();
@@ -1482,10 +1454,10 @@ function openWordMenu(menu){
   const head = menu.isDev ? menu.word : (menu.wordDev || menu.word);
   const d = menu.rowData;
   const fields = d ? [
-    { label: 'Слово', value: d.stem },
-    { label: 'Перевод слова', value: d.SystemMinion },
     { label: 'Словоформа', value: d.form },
     { label: 'Перевод словоформы', value: d.meaning },
+    { label: 'Слово', value: d.stem },
+    { label: 'Перевод слова', value: d.SystemMinion },
     { label: 'Морфология', value: d.morph },
     { label: 'Лексема', value: d.lex }
   ] : [];
@@ -1497,15 +1469,15 @@ function openWordMenu(menu){
     + `<button type="button" class="ctx-iconbtn" data-ctx-act="word" title="Копировать слово">${ICON_WORD}<span>Слово</span></button>`
     + `<button type="button" class="ctx-iconbtn" data-ctx-act="dict" title="Открыть словарь">${ICON_BOOK}<span>Словарь</span></button>`
     + '</div>';
-  const showRowBtn = d ? '<button type="button" class="donebtn" data-ctx-show-row>Показать в таблице</button>' : '';
   const handlers = [
     { sel: '[data-ctx-act="wordform"]', fn: ()=>menuCopy(menu.rowData ? menuTsvWordform(menu.rowData) : cleanTsvCell(menu.word)) },
     { sel: '[data-ctx-act="word"]', fn: ()=>menuCopy(menu.rowData ? menuTsvWord(menu.rowData) : cleanTsvCell(menu.word)) },
     { sel: '[data-ctx-act="dict"]', fn: ()=>{ closeCtxSheet(); menuOpenDictionary(menu); } }
   ];
-  if(d) handlers.push({ sel: '[data-ctx-show-row]', fn: ()=>showRowInTableForMenu(menu) });
+  const headRowOpen = '<div class="ctx-headrow">';
+  const headRowClose = '</div>';
   openCtxBackdrop(
-    `${actionsHtml}<div class="ctx-word${/[\u0900-\u097F]/.test(head) ? ' devanagari' : ''}">${escapeHtml(head)}</div>${body ? `<div class="row-detail">${body}</div>` : ''}${showRowBtn}`,
+    `${headRowOpen}${actionsHtml}<div class="ctx-word${/[\u0900-\u097F]/.test(head) ? ' devanagari' : ''}">${escapeHtml(head)}</div>${headRowClose}${body} ? `<div class="row-detail">${body}</div>` : ''}`,
     handlers
   );
 }
