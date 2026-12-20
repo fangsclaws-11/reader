@@ -166,7 +166,9 @@
   .ctx-backdrop.show{opacity:1;pointer-events:auto}
   .ctx-sheet{width:min(560px,100%);background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.22);padding:10px 12px calc(12px + env(safe-area-inset-bottom));transform:translateY(24px);transition:transform .2s;max-height:80vh;overflow:auto}
   .ctx-backdrop.show .ctx-sheet{transform:none}
-  .ctx-word{font-size:22px;font-weight:700;overflow-wrap:anywhere;flex:1;min-width:0}
+  .ctx-headrow{display:flex;align-items:center;gap:8px;padding:8px 2px 0}
+  .ctx-headrow .ctx-icons{padding:0}
+  .ctx-word{font-size:22px;font-weight:700;padding:0 4px;overflow-wrap:anywhere;flex:1;min-width:0}
   .ctx-word.devanagari{font-size:26px}
   .ctx-items:first-of-type .ctx-item{border-top:none}
   .ctx-item{display:block;width:100%;text-align:left;padding:13px 10px;border:0;border-top:1px solid #f0f0f2;background:none;font-size:16px;cursor:pointer}
@@ -175,8 +177,7 @@
   .row-detail-field{margin:10px 2px}
   
   .row-detail-value{font-size:17px;line-height:1.5;overflow-wrap:anywhere}
-.ctx-headrow{display:flex;gap:12px;align-items:center;padding:8px 2px 0}
-.ctx-icons{display:flex;gap:8px;align-items:center;flex:none}
+.ctx-icons{display:flex;gap:8px;padding:8px 2px 0;align-items:center}
 .ctx-iconbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:34px;height:34px;flex:none;padding:0;border:1px solid #e3e7f0;border-radius:9px;background:#fafbfe;cursor:pointer;color:#444}
 .ctx-iconbtn:active{background:var(--accent);border-color:var(--accent-border)}
 .ctx-iconbtn svg{color:#5b6b8c;flex:none}
@@ -1474,10 +1475,8 @@ function openWordMenu(menu){
     { sel: '[data-ctx-act="word"]', fn: ()=>menuCopy(menu.rowData ? menuTsvWord(menu.rowData) : cleanTsvCell(menu.word)) },
     { sel: '[data-ctx-act="dict"]', fn: ()=>{ closeCtxSheet(); menuOpenDictionary(menu); } }
   ];
-  const headRowOpen = '<div class="ctx-headrow">';
-  const headRowClose = '</div>';
   openCtxBackdrop(
-    `${headRowOpen}${actionsHtml}<div class="ctx-word${/[\u0900-\u097F]/.test(head) ? ' devanagari' : ''}">${escapeHtml(head)}</div>${headRowClose}${body} ? `<div class="row-detail">${body}</div>` : ''}`,
+    `<div class="ctx-headrow">${actionsHtml}<div class="ctx-word${/[\u0900-\u097F]/.test(head) ? ' devanagari' : ''}">${escapeHtml(head)}</div></div>${body ? `<div class="row-detail">${body}</div>` : ''}`,
     handlers
   );
 }
